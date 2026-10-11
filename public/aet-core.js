@@ -1,0 +1,112 @@
+// AET自作コア: 外部AIのAPIキーを使わず、端末内で回答を生成するエンジン
+const MEM_KEY = 'aet_core_memory_v1';
+const N = (s) => String(s || '').normalize('NFKC').toLowerCase().trim();
+
+function loadMem() {
+  try { return JSON.parse(localStorage.getItem(MEM_KEY)) || { facts: {}, notes: [] }; }
+  catch { return { facts: {}, notes: [] }; }
+}
+function saveMem(m) { try { localStorage.setItem(MEM_KEY, JSON.stringify(m)); } catch {} }
+
+const KB = [
+  [['日本の首都', '日本 首都'], '日本の首都は東京です。'],
+  [['アメリカの首都', 'アメリカ 首都'], 'アメリカの首都はワシントンD.C.です。'],
+  [['イギリスの首都'], 'イギリスの首都はロンドンです。'],
+  [['フランスの首都'], 'フランスの首都はパリです。'],
+  [['中国の首都'], '中国の首都は北京です。'],
+  [['韓国の首都'], '韓国の首都はソウルです。'],
+  [['富士山', '富士山の高さ'], '富士山は日本一高い山で、標高は3,776mです。'],
+  [['光の速さ', '光速'], '光の速さは秒速約30万km(299,792,458 m/s)です。'],
+  [['地球の人口', '世界の人口'], '世界の人口は約80億人です。'],
+  [['太陽系', '惑星'], '太陽系の惑星は、水星・金星・地球・火星・木星・土星・天王星・海王星の8つです。'],
+  [['ai', '人工知能'], 'AI(人工知能)は、学習・推論・判断など人間の知的な働きをコンピューターで実現する技術です。'],
+  [['プログラミング', 'プログラム'], 'プログラミングは、コンピューターにさせたい処理を言語(JavaScriptやPythonなど)で書くことです。最初はPythonかJavaScriptがおすすめです。'],
+  [['javascript'], 'JavaScriptはWebブラウザで動く代表的なプログラミング言語で、サーバー側(Node.js)でも使えます。'],
+  [['python'], 'Pythonは読みやすく書きやすいプログラミング言語で、AI・データ分析・自動化によく使われます。'],
+  [['html'], 'HTMLはWebページの構造を書くための言語です。見た目はCSS、動きはJavaScriptで付けます。'],
+  [['睡眠', '眠れない'], '眠れない時は、寝る1時間前にスマホを控える・部屋を暗く涼しくする・毎日同じ時間に起きる、が効果的です。'],
+  [['ダイエット', '痩せたい'], 'ダイエットの基本は、食事量を少し減らす・たんぱく質を意識する・毎日歩く・よく寝る、の4つです。無理せず続けるのが一番です。'],
+  [['勉強', '集中'], '集中して勉強するには、25分集中+5分休憩(ポモドーロ法)がおすすめです。スマホは別の部屋に置くと効果的です。'],
+  [['ストレス', '疲れた', 'つらい'], 'お疲れさまです。深呼吸して、少し休むことも大切です。よければ何があったか話してください。'],
+  [['chat aet', 'あなたは誰', 'aetとは', '君は誰', 'お前は誰'], '私はChat AETです。外部のAIに頼らず、自作コアで回答しています。'],
+];
+
+const GREET = [
+  [/^(こんにちは|こんちは|hello|hi|やあ|どうも)/, 'こんにちは！Chat AETです。何でも聞いてください。'],
+  [/^(おはよう)/, 'おはようございます！今日も良い一日になりますように。'],
+  [/^(こんばんは)/, 'こんばんは！今日はどんな一日でしたか？'],
+  [/(ありがとう|サンキュー|thanks|thank you)/, 'どういたしまして！他にもあればどうぞ。'],
+  [/^(おやすみ)/, 'おやすみなさい。ゆっくり休んでくださいね。'],
+  [/^(さようなら|バイバイ|またね)/, 'またいつでも話しかけてください！'],
+];
+
+const JOKES = ['パンはパンでも食べられないパンは？…フライパンです。', '内臓の中で一番ウソつきなのは？…胃です(言い)。', '布団が吹っ飛んだ！'];
+
+function calc(text) {
+  let e = N(text).replace(/[×x]/g, '*').replace(/÷/g, '/').replace(/は(いくつ|何|なに)?[?？]?$/, '').replace(/[=?？]/g, '').replace(/(計算して|けいさん)/g, '').trim();
+  if (!/^[\d\s+\-*/().%^]+$/.test(e) || !/\d\s*[+\-*/%^]\s*[\d(]/.test(e)) return null;
+  e = e.replace(/\^/g, '**');
+  try {
+    const v = Function('"use strict";return (' + e + ')')();
+    if (typeof v === 'number' && isFinite(v)) return `答えは ${Number(v.toFixed(10)).toLocaleString('ja-JP')} です。`;
+  } catch {}
+  return null;
+}
+
+function units(t) {
+  const m = t.match(/([\d.]+)\s*(km|m|cm|kg|g|℃|度|ドル|円)\s*(は|を)?\s*(何|なん)?\s*(m|cm|km|g|kg|華氏|f|円|ドル)/);
+  if (!m) return null;
+  const v = parseFloat(m[1]), a = m[2], b = m[5];
+  const L = { km: 1000, m: 1, cm: 0.01 }, W = { kg: 1000, g: 1 };
+  if (L[a] && L[b]) return `${v}${a} は ${+(v * L[a] / L[b]).toFixed(6)}${b} です。`;
+  if (W[a] && W[b]) return `${v}${a} は ${+(v * W[a] / W[b]).toFixed(6)}${b} です。`;
+  if ((a === '℃' || a === '度') && (b === '華氏' || b === 'f')) return `${v}℃ は 華氏${+(v * 9 / 5 + 32).toFixed(2)}°F です。`;
+  return null;
+}
+
+function kbSearch(t) {
+  let best = null, score = 0;
+  for (const [keys, ans] of KB) for (const k of keys) {
+    const parts = k.split(' ');
+    if (parts.every((p) => t.includes(p)) && k.length > score) { best = ans; score = k.length; }
+  }
+  return best;
+}
+
+export function answer(message, history = []) {
+  const raw = String(message || '').trim();
+  const t = N(raw);
+  const mem = loadMem();
+  if (!t) return '画像は今の自作コアではまだ読み取れません。文章で質問してください。';
+
+  for (const [re, a] of GREET) if (re.test(t)) return mem.facts.name && /こんにちは|おはよう|こんばんは/.test(a) ? a.replace('！', `、${mem.facts.name}さん！`) : a;
+
+  let m;
+  if ((m = raw.match(/(?:私|僕|俺|わたし)の名前は\s*(.+?)(?:です|だよ|だ)?[。!！]?$/))) { mem.facts.name = m[1].trim(); saveMem(mem); return `${mem.facts.name}さんですね。覚えました！`; }
+  if (/(私|僕|俺|わたし)の名前(は|を)?(何|なに|知って|覚えて)/.test(t)) return mem.facts.name ? `あなたの名前は${mem.facts.name}さんです。` : 'まだ名前を聞いていません。「私の名前は〇〇」と教えてください。';
+  if ((m = raw.match(/^(?:覚えて|おぼえて)[:：、\s]*(.+)$/) || raw.match(/^(.+?)を?(?:覚えて|おぼえて)(?:おいて)?[。!！]?$/))) { mem.notes.push(m[1].trim()); mem.notes = mem.notes.slice(-50); saveMem(mem); return `「${m[1].trim()}」を覚えました。`; }
+  if (/(覚えてること|覚えたこと|記憶).*(教えて|ある|何)/.test(t)) return mem.notes.length ? '覚えていること:\n' + mem.notes.map((n) => '・' + n).join('\n') : 'まだ何も覚えていません。「〇〇を覚えて」と言ってください。';
+  if (/(忘れて|記憶を消して|リセット)/.test(t)) { saveMem({ facts: {}, notes: [] }); return '記憶をすべて消しました。'; }
+
+  const now = new Date();
+  if (/(今|いま)?何時|時刻|時間を教えて/.test(t)) return `今は ${now.getHours()}時${now.getMinutes()}分 です。`;
+  if (/(今日|きょう).*(何日|日付|何曜)|日付/.test(t)) return `今日は ${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日(${'日月火水木金土'[now.getDay()]})です。`;
+
+  const c = calc(raw); if (c) return c;
+  const u = units(t); if (u) return u;
+  if (/サイコロ|ダイス/.test(t)) return `🎲 ${1 + Math.floor(Math.random() * 6)} が出ました！`;
+  if (/コイン|表か裏/.test(t)) return Math.random() < 0.5 ? '🪙 表です！' : '🪙 裏です！';
+  if (/(ジョーク|ギャグ|ダジャレ|笑わせて|面白い話)/.test(t)) return JOKES[Math.floor(Math.random() * JOKES.length)];
+  if ((m = raw.match(/[「『](.+)[」』]\s*(?:の|は)?\s*(?:文字数|何文字)/))) return `「${m[1]}」は ${[...m[1]].length} 文字です。`;
+  if ((m = raw.match(/(.+?)と(.+?)(?:どっち|どちら)/))) return `迷いますね。私なら「${Math.random() < 0.5 ? m[1] : m[2]}」を選びます。`;
+
+  const k = kbSearch(t); if (k) return k;
+  const note = mem.notes.find((n) => t.length > 1 && N(n).split(/[\s、。はがをの]/).some((w) => w.length > 1 && t.includes(w)));
+  if (note) return `以前「${note}」と教えてもらいましたね。`;
+
+  if (/[?？]$|(とは|って何|なに|教えて|どうやって|方法)/.test(t))
+    return 'すみません、その質問はまだ自作コアの知識にありません。「〇〇を覚えて」と教えてもらえれば次から答えられます。';
+  return ['なるほど、そうなんですね。もう少し詳しく教えてください。', 'お話ありがとうございます！それについてどう思いますか？', 'いいですね。他にも気になることはありますか？'][Math.floor(Math.random() * 3)];
+}
+
+export function memoryCount() { const m = loadMem(); return m.notes.length + Object.keys(m.facts).length; }
