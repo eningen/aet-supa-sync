@@ -82,8 +82,8 @@ export function answer(message, history = []) {
   for (const [re, a] of GREET) if (re.test(t)) return mem.facts.name && /こんにちは|おはよう|こんばんは/.test(a) ? a.replace('！', `、${mem.facts.name}さん！`) : a;
 
   let m;
+  if (/(私|僕|俺|わたし)の名前(は|を)?(何|なに|知って|覚えて|わかる)/.test(t)) return mem.facts.name ? `あなたの名前は${mem.facts.name}さんです。` : 'まだ名前を聞いていません。「私の名前は〇〇」と教えてください。';
   if ((m = raw.match(/(?:私|僕|俺|わたし)の名前は\s*(.+?)(?:です|だよ|だ)?[。!！]?$/))) { mem.facts.name = m[1].trim(); saveMem(mem); return `${mem.facts.name}さんですね。覚えました！`; }
-  if (/(私|僕|俺|わたし)の名前(は|を)?(何|なに|知って|覚えて)/.test(t)) return mem.facts.name ? `あなたの名前は${mem.facts.name}さんです。` : 'まだ名前を聞いていません。「私の名前は〇〇」と教えてください。';
   if ((m = raw.match(/^(?:覚えて|おぼえて)[:：、\s]*(.+)$/) || raw.match(/^(.+?)を?(?:覚えて|おぼえて)(?:おいて)?[。!！]?$/))) { mem.notes.push(m[1].trim()); mem.notes = mem.notes.slice(-50); saveMem(mem); return `「${m[1].trim()}」を覚えました。`; }
   if (/(覚えてること|覚えたこと|記憶).*(教えて|ある|何)/.test(t)) return mem.notes.length ? '覚えていること:\n' + mem.notes.map((n) => '・' + n).join('\n') : 'まだ何も覚えていません。「〇〇を覚えて」と言ってください。';
   if (/(忘れて|記憶を消して|リセット)/.test(t)) { saveMem({ facts: {}, notes: [] }); return '記憶をすべて消しました。'; }
