@@ -14,7 +14,87 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      aet_knowledge: {
+        Row: {
+          accepted: boolean
+          agree_count: number
+          category: string
+          confidence: number
+          created_at: string
+          feedback_score: number
+          fingerprint: string
+          id: string
+          sources: Json
+          summary: string
+          terms: string[]
+          title: string
+          total_sources: number
+          updated_at: string
+        }
+        Insert: {
+          accepted?: boolean
+          agree_count?: number
+          category: string
+          confidence?: number
+          created_at?: string
+          feedback_score?: number
+          fingerprint: string
+          id?: string
+          sources?: Json
+          summary?: string
+          terms?: string[]
+          title: string
+          total_sources?: number
+          updated_at?: string
+        }
+        Update: {
+          accepted?: boolean
+          agree_count?: number
+          category?: string
+          confidence?: number
+          created_at?: string
+          feedback_score?: number
+          fingerprint?: string
+          id?: string
+          sources?: Json
+          summary?: string
+          terms?: string[]
+          title?: string
+          total_sources?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      aet_learn_runs: {
+        Row: {
+          accepted: number
+          finished_at: string | null
+          id: string
+          items_seen: number
+          note: string | null
+          rejected: number
+          started_at: string
+        }
+        Insert: {
+          accepted?: number
+          finished_at?: string | null
+          id?: string
+          items_seen?: number
+          note?: string | null
+          rejected?: number
+          started_at?: string
+        }
+        Update: {
+          accepted?: number
+          finished_at?: string | null
+          id?: string
+          items_seen?: number
+          note?: string | null
+          rejected?: number
+          started_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

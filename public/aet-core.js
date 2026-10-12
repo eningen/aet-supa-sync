@@ -73,7 +73,11 @@ function kbSearch(t) {
   return best;
 }
 
-export function answer(message, history = []) {
+export function answer(message, history = [], knowledge = []) {
+  return format(rawAnswer(message, history, knowledge), message);
+}
+
+function rawAnswer(message, history = [], knowledge = []) {
   const raw = String(message || '').trim();
   const t = N(raw);
   const mem = loadMem();
@@ -100,13 +104,79 @@ export function answer(message, history = []) {
   if ((m = raw.match(/[「『](.+)[」』]\s*(?:の|は)?\s*(?:文字数|何文字)/))) return `「${m[1]}」は ${[...m[1]].length} 文字です。`;
   if ((m = raw.match(/(.+?)と(.+?)(?:どっち|どちら)/))) return `迷いますね。私なら「${Math.random() < 0.5 ? m[1] : m[2]}」を選びます。`;
 
+  const learned = learnedSearch(t); if (learned) return learned;
+  const live = knowledgeAnswer(t, knowledge); if (live) return live;
   const k = kbSearch(t); if (k) return k;
   const note = mem.notes.find((n) => t.length > 1 && N(n).split(/[\s、。はがをの]/).some((w) => w.length > 1 && t.includes(w)));
   if (note) return `以前「${note}」と教えてもらいましたね。`;
 
   if (/[?？]$|(とは|って何|なに|教えて|どうやって|方法)/.test(t))
-    return 'すみません、その質問はまだ自作コアの知識にありません。「〇〇を覚えて」と教えてもらえれば次から答えられます。';
+    return '## 🤔 まだ知識にありません\nその質問は、自作コアの知識にも10分ごとの自動学習の記録にもまだありません。\n\n### 💡 できること\n- 「〇〇を覚えて」と教えると次から使います\n- 回答の 👎 から正しい答えを教えると、訓練データとして覚えます\n- 「最新ニュース」「ゲームの情報」「東京の天気」などは自動学習から答えます';
   return ['なるほど、そうなんですね。もう少し詳しく教えてください。', 'お話ありがとうございます！それについてどう思いますか？', 'いいですね。他にも気になることはありますか？'][Math.floor(Math.random() * 3)];
 }
 
 export function memoryCount() { const m = loadMem(); return m.notes.length + Object.keys(m.facts).length; }
+
+// ===== 自動学習の知識から引用 =====
+const FB_KEY = 'aet_core_feedback_v1';
+export function loadFeedback() { try { return JSON.parse(localStorage.getItem(FB_KEY)) || { weights: {}, learned: [] }; } catch { return { weights: {}, learned: [] }; } }
+function saveFeedback(f) { try { localStorage.setItem(FB_KEY, JSON.stringify(f)); } catch {} }
+
+function bigrams(s) { const c = [...N(s).replace(/[\s、。!?！？「」『』・]/g, '')]; const o = new Set(); for (let i = 0; i < c.length - 1; i++) o.add(c[i] + c[i + 1]); return [...o]; }
+function sim(a, b) { if (!a.length || !b.length) return 0; const sb = new Set(b); let x = 0; for (const v of a) if (sb.has(v)) x++; return x / Math.min(a.length, b.length); }
+
+const CAT_WORDS = { 'ニュース': /ニュース|最新|速報|出来事/, '社会': /社会|政治|事件|経済/, '家庭': /家庭|暮らし|家計|子育て|料理/, 'YouTube': /youtube|ユーチューバー|youtuber|配信者|vtuber/, 'SNS': /sns|x\b|ツイッター|インスタ|tiktok|ティックトック/, 'ゲーム': /ゲーム|新作|ゲーム情報/, '流行': /流行|トレンド|はやって|流行って|ブーム/, '天気': /天気|気温|雨|晴れ|予報/ };
+
+/** 👍の付いた過去の回答(訓練データ)から最も近い質問を探す */
+function learnedSearch(t) {
+  const f = loadFeedback(); const q = bigrams(t); let best = null, sc = 0;
+  for (const l of f.learned) { const s = sim(q, bigrams(l.q)); if (s > sc) { sc = s; best = l; } }
+  return best && sc >= 0.75 ? best.a + '\n\n<<src:過去の訓練(ユーザー評価済み)>>' : null;
+}
+
+function knowledgeAnswer(t, rows) {
+  if (!rows?.length) return null;
+  const f = loadFeedback(); const q = bigrams(t);
+  const cat = Object.keys(CAT_WORDS).find((c) => CAT_WORDS[c].test(t));
+  const scored = rows.map((r) => {
+    const terms = r.terms || [];
+    let s = q.filter((x) => terms.includes(x)).length / Math.max(3, q.length);
+    if (cat && r.category === cat) s += 0.35;
+    s += (r.confidence / 100) * 0.15 + (f.weights[r.id] || 0) * 0.1;
+    return { r, s };
+  }).filter((x) => x.s > 0.4).sort((a, b) => b.s - a.s);
+  if (!scored.length) return null;
+  const top = scored.slice(0, cat ? 4 : 3).map((x) => x.r);
+  const icon = { 'ニュース': '📰', '社会': '🏛️', '家庭': '🏠', 'YouTube': '▶️', 'SNS': '💬', 'ゲーム': '🎮', '流行': '🔥', '天気': '🌤️' };
+  const head = cat || top[0].category;
+  const time = new Date(top[0].updated_at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const out = [`## ${icon[head] || '📚'} ${head}の最新情報`, `自動学習で集めた知識から、信頼度の高いものを引用します(${time}更新)。`, ''];
+  top.forEach((r, i) => {
+    out.push(`### ${i + 1}. ${r.title}`);
+    if (r.category === '天気') out.push(...r.summary.split('\n').map((l) => '- ' + l));
+    out.push(`[[bar:信頼度 ${r.agree_count}/${r.total_sources}サイト一致|${r.confidence}]]`);
+    out.push(`<<src:${(r.sources || []).map((s) => s.publisher).join('・')}>>`, '');
+  });
+  out.push('### 🧭 まとめ', top.length > 1 ? `いま「${head}」では ${top.length} 件の話題が複数サイトで確認されています。気になる話題があれば詳しく聞いてください。` : '複数のサイトで確認できた情報です。');
+  return { text: out.join('\n'), ids: top.map((r) => r.id) };
+}
+
+/** 回答を見出し・絵文字つきの読みやすい形に整える */
+function format(a, q) {
+  if (a && typeof a === 'object') return a;
+  const s = String(a);
+  if (s.startsWith('## ') || s.length < 40) return { text: s, ids: [] };
+  return { text: `## 💬 回答\n${s}`, ids: [] };
+}
+
+/** ユーザー評価による訓練 */
+export function rate(question, result, good, correction) {
+  const f = loadFeedback();
+  for (const id of result.ids || []) f.weights[id] = Math.max(-3, Math.min(3, (f.weights[id] || 0) + (good ? 1 : -1)));
+  const add = (a) => { f.learned = f.learned.filter((l) => N(l.q) !== N(question)); f.learned.push({ q: question, a }); f.learned = f.learned.slice(-300); };
+  if (good && question && !/<<src:過去の訓練/.test(result.text) && !(result.ids || []).length) add(result.text);
+  if (!good && correction) add(`## ✅ 教えてもらった答え\n${correction}`);
+  if (!good && !correction) f.learned = f.learned.filter((l) => N(l.q) !== N(question));
+  saveFeedback(f);
+}
+export function trainingCount() { return loadFeedback().learned.length; }
