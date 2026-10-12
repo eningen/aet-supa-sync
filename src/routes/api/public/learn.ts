@@ -51,8 +51,8 @@ export const Route = createFileRoute("/api/public/learn")({
           const chunk = FEEDS.slice(i, i + 5);
           const res = await Promise.allSettled(chunk.map((f) => getText(f.url)));
           res.forEach((r, j) => {
-            if (r.status === "fulfilled") items.push(...parseRss(r.value, chunk[j].category, chunk[j].publisher).slice(0, 40));
-            else errors.push(chunk[j].url.slice(0, 60));
+            if (r.status === "fulfilled") items.push(...parseRss(r.value, chunk[j]!.category, chunk[j]!.publisher).slice(0, 40));
+            else errors.push(chunk[j]!.url.slice(0, 60));
           });
         }
         const clusters = clusterItems(items);
