@@ -17,7 +17,7 @@ describe("AET learning confidence", () => {
       { title: "東京で大雨警報が発表", publisher: "A", link: "", category: "ニュース" },
       { title: "東京で大雨警報が発表される", publisher: "B", link: "", category: "ニュース" },
     ]);
-    expect(c[0].accepted).toBe(true);
-    expect(c[0].agree).toBe(2);
+    expect(c[0]!.accepted).toBe(true);
+    expect(c[0]!.agree).toBe(2);
   });
 });

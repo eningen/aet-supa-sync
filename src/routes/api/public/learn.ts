@@ -70,7 +70,7 @@ export const Route = createFileRoute("/api/public/learn")({
           const w = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=2`)).json();
           const list = Array.isArray(w) ? w : [w];
           list.forEach((d: any, i: number) => {
-            const c = CITIES[i];
+            const c = CITIES[i]; if (!c) return;
             const day = (k: number) => `${WMO[d.daily.weather_code[k]] ?? "—"} 最高${d.daily.temperature_2m_max[k]}℃/最低${d.daily.temperature_2m_min[k]}℃ 降水${d.daily.precipitation_probability_max[k]}%`;
             const terms = [...new Set([c.name, "天気", "天気予報", "気温", "今日", "明日"].flatMap((t) => [...t].length > 1 ? [t, ...Array.from({ length: [...t].length - 1 }, (_, k) => [...t].slice(k, k + 2).join(""))] : [t]))];
             rows.push({
