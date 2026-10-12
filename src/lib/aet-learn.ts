@@ -27,7 +27,7 @@ export function tokenize(text: string): string[] {
       continue;
     }
     const chars = [...w];
-    for (let i = 0; i < chars.length - 1; i++) out.add(chars[i] + chars[i + 1]);
+    for (let i = 0; i < chars.length - 1; i++) out.add(chars[i]! + chars[i + 1]!);
   }
   return [...out];
 }
@@ -66,7 +66,7 @@ export function clusterItems(items: FeedItem[]): Cluster[] {
       const c = confidenceOf(uniq.size, pubs);
       result.push({
         category,
-        title: g.items[0].title,
+        title: g.items[0]!.title,
         terms: g.terms.slice(0, 40),
         sources: [...uniq.values()].map((i) => ({ publisher: i.publisher, title: i.title, link: i.link })),
         ...c,
@@ -89,7 +89,7 @@ export function parseRss(xml: string, category: string, fallbackPublisher: strin
     let publisher = dec(block.match(/<source[^>]*>([\s\S]*?)<\/source>/)?.[1] ?? "") || fallbackPublisher;
     const suffix = title.match(/\s+-\s+([^-]+)$/);
     if (suffix) {
-      if (publisher === fallbackPublisher) publisher = suffix[1].trim();
+      if (publisher === fallbackPublisher) publisher = suffix[1]!.trim();
       title = title.slice(0, suffix.index).trim();
     }
     if (title) items.push({ title, publisher, link, category });
