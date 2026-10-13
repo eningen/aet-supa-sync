@@ -1,4 +1,5 @@
 // AET自作コア: 外部AIのAPIキーを使わず、端末内で回答を生成するエンジン
+import { solve, restate } from './aet-solver.js';
 const MEM_KEY = 'aet_core_memory_v1';
 const N = (s) => String(s || '').normalize('NFKC').toLowerCase().trim();
 
@@ -42,17 +43,6 @@ const GREET = [
 
 const JOKES = ['パンはパンでも食べられないパンは？…フライパンです。', '内臓の中で一番ウソつきなのは？…胃です(言い)。', '布団が吹っ飛んだ！'];
 
-function calc(text) {
-  let e = N(text).replace(/[×x]/g, '*').replace(/÷/g, '/').replace(/は(いくつ|何|なに)?[?？]?$/, '').replace(/[=?？]/g, '').replace(/(計算して|けいさん)/g, '').trim();
-  if (!/^[\d\s+\-*/().%^]+$/.test(e) || !/\d\s*[+\-*/%^]\s*[\d(]/.test(e)) return null;
-  e = e.replace(/\^/g, '**');
-  try {
-    const v = Function('"use strict";return (' + e + ')')();
-    if (typeof v === 'number' && isFinite(v)) return `答えは ${Number(v.toFixed(10)).toLocaleString('ja-JP')} です。`;
-  } catch {}
-  return null;
-}
-
 function units(t) {
   const m = t.match(/([\d.]+)\s*(km|m|cm|kg|g|℃|度|ドル|円)\s*(は|を)?\s*(何|なん)?\s*(m|cm|km|g|kg|華氏|f|円|ドル)/);
   if (!m) return null;
@@ -73,15 +63,27 @@ function kbSearch(t) {
   return best;
 }
 
-export function answer(message, history = [], knowledge = []) {
-  return format(rawAnswer(message, history, knowledge), message);
+export function answer(message, history = [], knowledge = [], opts = {}) {
+  return format(rawAnswer(message, history, knowledge, opts), message);
 }
 
-function rawAnswer(message, history = [], knowledge = []) {
+const INTRO = '## 👋 自己紹介\nはじめまして、**Chat AET**です！外部のAIに頼らず、自作のしくみで考えて答えるチャットAIです。\n\n### 🛠️ できること\n- 🧮 計算・方程式・数列\n- 🧩 順番や論理の推論\n- 💻 簡単なプログラム作成とデバッグ\n- 🏗️ システム設計のたたき台\n- 📰 ニュース・天気・ゲームなどの最新情報(10分ごとに自動学習)\n- 🧠 名前やメモを覚える\n\n気軽に話しかけてくださいね。';
+
+/** 学習・記憶を使わずに問題だけを解く(能力監査用) */
+export function answerFresh(message) {
+  return answer(message, [], [], { fresh: true });
+}
+
+function rawAnswer(message, history = [], knowledge = [], opts = {}) {
   const raw = String(message || '').trim();
   const t = N(raw);
-  const mem = loadMem();
+  const mem = opts.fresh ? { facts: {}, notes: [] } : loadMem();
   if (!t) return '画像は今の自作コアではまだ読み取れません。文章で質問してください。';
+
+  if (/自己紹介|あなた(のこと|について)|君(のこと|について)|何ができる|なにができる|できることは/.test(t)) return INTRO;
+  if (/(何点|点数|gpt.{0,6}(級|並み|相当|レベル)|能力を(評価|採点))/.test(t) && !/(問題|解いて|答えて)/.test(t))
+    return '## 📏 能力について\n自分で自分に点数を付けることはしません。実力は「能力監査」ページで、実際に問題を解いた答えを決められた基準で採点して確かめます。';
+  const solved = solve(raw); if (solved) return solved;
 
   for (const [re, a] of GREET) if (re.test(t)) return mem.facts.name && /こんにちは|おはよう|こんばんは/.test(a) ? a.replace('！', `、${mem.facts.name}さん！`) : a;
 
@@ -96,7 +98,6 @@ function rawAnswer(message, history = [], knowledge = []) {
   if (/(今|いま)?何時|時刻|時間を教えて/.test(t)) return `今は ${now.getHours()}時${now.getMinutes()}分 です。`;
   if (/(今日|きょう).*(何日|日付|何曜)|日付/.test(t)) return `今日は ${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日(${'日月火水木金土'[now.getDay()]})です。`;
 
-  const c = calc(raw); if (c) return c;
   const u = units(t); if (u) return u;
   if (/サイコロ|ダイス/.test(t)) return `🎲 ${1 + Math.floor(Math.random() * 6)} が出ました！`;
   if (/コイン|表か裏/.test(t)) return Math.random() < 0.5 ? '🪙 表です！' : '🪙 裏です！';
@@ -104,7 +105,7 @@ function rawAnswer(message, history = [], knowledge = []) {
   if ((m = raw.match(/[「『](.+)[」』]\s*(?:の|は)?\s*(?:文字数|何文字)/))) return `「${m[1]}」は ${[...m[1]].length} 文字です。`;
   if ((m = raw.match(/(.+?)と(.+?)(?:どっち|どちら)/))) return `迷いますね。私なら「${Math.random() < 0.5 ? m[1] : m[2]}」を選びます。`;
 
-  const learned = learnedSearch(t); if (learned) return learned;
+  const learned = opts.fresh ? null : learnedSearch(t); if (learned) return learned;
   const live = knowledgeAnswer(t, knowledge); if (live) return live;
   const k = kbSearch(t); if (k) return k;
   const note = mem.notes.find((n) => t.length > 1 && N(n).split(/[\s、。はがをの]/).some((w) => w.length > 1 && t.includes(w)));
@@ -131,7 +132,12 @@ const CAT_WORDS = { 'ニュース': /ニュース|最新|速報|出来事/, '社
 function learnedSearch(t) {
   const f = loadFeedback(); const q = bigrams(t); let best = null, sc = 0;
   for (const l of f.learned) { const s = sim(q, bigrams(l.q)); if (s > sc) { sc = s; best = l; } }
-  return best && sc >= 0.75 ? best.a + '\n\n<<src:過去の訓練(ユーザー評価済み)>>' : null;
+  if (!best || sc < 0.75) return null;
+  if (best.fact || /^## ✅ 教えてもらった答え\n/.test(best.a)) {
+    const fact = best.fact || restate(best.a.replace(/^## ✅ 教えてもらった答え\n/, ''));
+    return `## ✅ 回答\n${fact}\n\n<<src:ユーザーの訂正をAETが理解して要約>>`;
+  }
+  return best.a + '\n\n<<src:過去の訓練(ユーザー評価済み)>>';
 }
 
 function knowledgeAnswer(t, rows) {
@@ -175,7 +181,10 @@ export function rate(question, result, good, correction) {
   for (const id of result.ids || []) f.weights[id] = Math.max(-3, Math.min(3, (f.weights[id] || 0) + (good ? 1 : -1)));
   const add = (a) => { f.learned = f.learned.filter((l) => N(l.q) !== N(question)); f.learned.push({ q: question, a }); f.learned = f.learned.slice(-300); };
   if (good && question && !/<<src:過去の訓練/.test(result.text) && !(result.ids || []).length) add(result.text);
-  if (!good && correction) add(`## ✅ 教えてもらった答え\n${correction}`);
+  if (!good && correction) {
+    const fact = restate(correction);
+    if (fact) { f.learned = f.learned.filter((l) => N(l.q) !== N(question)); f.learned.push({ q: question, a: '', fact }); f.learned = f.learned.slice(-300); }
+  }
   if (!good && !correction) f.learned = f.learned.filter((l) => N(l.q) !== N(question));
   saveFeedback(f);
 }

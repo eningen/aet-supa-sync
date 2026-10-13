@@ -14,6 +14,113 @@ export type Database = {
   }
   public: {
     Tables: {
+      aet_audit_items: {
+        Row: {
+          answer: string
+          audit_id: string
+          category: string
+          created_at: string
+          exec_result: Json | null
+          expected: string
+          id: string
+          max_score: number
+          problem_id: string
+          prompt: string
+          reason: string
+          score: number
+          status: string
+        }
+        Insert: {
+          answer?: string
+          audit_id: string
+          category: string
+          created_at?: string
+          exec_result?: Json | null
+          expected?: string
+          id?: string
+          max_score?: number
+          problem_id: string
+          prompt: string
+          reason?: string
+          score?: number
+          status: string
+        }
+        Update: {
+          answer?: string
+          audit_id?: string
+          category?: string
+          created_at?: string
+          exec_result?: Json | null
+          expected?: string
+          id?: string
+          max_score?: number
+          problem_id?: string
+          prompt?: string
+          reason?: string
+          score?: number
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aet_audit_items_audit_id_fkey"
+            columns: ["audit_id"]
+            isOneToOne: false
+            referencedRelation: "aet_audits"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      aet_audits: {
+        Row: {
+          accuracy: number | null
+          category_scores: Json
+          counts: Json
+          created_at: string
+          error: string | null
+          finished_at: string | null
+          gpt_reference: Json
+          grading_method: string
+          id: string
+          max_score: number
+          reliability: Json
+          status: string
+          test_version: string
+          total_score: number
+        }
+        Insert: {
+          accuracy?: number | null
+          category_scores?: Json
+          counts?: Json
+          created_at?: string
+          error?: string | null
+          finished_at?: string | null
+          gpt_reference?: Json
+          grading_method?: string
+          id?: string
+          max_score?: number
+          reliability?: Json
+          status?: string
+          test_version: string
+          total_score?: number
+        }
+        Update: {
+          accuracy?: number | null
+          category_scores?: Json
+          counts?: Json
+          created_at?: string
+          error?: string | null
+          finished_at?: string | null
+          gpt_reference?: Json
+          grading_method?: string
+          id?: string
+          max_score?: number
+          reliability?: Json
+          status?: string
+          test_version?: string
+          total_score?: number
+        }
+        Relationships: []
+      }
       aet_knowledge: {
         Row: {
           accepted: boolean
