@@ -10,11 +10,17 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiPublicAuditRouteImport } from './routes/api/public/audit'
 import { Route as ApiPublicLearnRouteImport } from './routes/api/public/learn'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicAuditRoute = ApiPublicAuditRouteImport.update({
+  id: '/api/public/audit',
+  path: '/api/public/audit',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicLearnRoute = ApiPublicLearnRouteImport.update({
@@ -25,27 +31,31 @@ const ApiPublicLearnRoute = ApiPublicLearnRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/public/audit': typeof ApiPublicAuditRoute
   '/api/public/learn': typeof ApiPublicLearnRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/public/audit': typeof ApiPublicAuditRoute
   '/api/public/learn': typeof ApiPublicLearnRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/public/audit': typeof ApiPublicAuditRoute
   '/api/public/learn': typeof ApiPublicLearnRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/public/learn'
+  fullPaths: '/' | '/api/public/audit' | '/api/public/learn'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/public/learn'
-  id: '__root__' | '/' | '/api/public/learn'
+  to: '/' | '/api/public/audit' | '/api/public/learn'
+  id: '__root__' | '/' | '/api/public/audit' | '/api/public/learn'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiPublicAuditRoute: typeof ApiPublicAuditRoute
   ApiPublicLearnRoute: typeof ApiPublicLearnRoute
 }
 
@@ -56,6 +66,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/audit': {
+      id: '/api/public/audit'
+      path: '/api/public/audit'
+      fullPath: '/api/public/audit'
+      preLoaderRoute: typeof ApiPublicAuditRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/learn': {
@@ -70,6 +87,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiPublicAuditRoute: ApiPublicAuditRoute,
   ApiPublicLearnRoute: ApiPublicLearnRoute,
 }
 export const routeTree = rootRouteImport
