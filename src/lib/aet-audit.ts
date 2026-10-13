@@ -164,7 +164,7 @@ export function runAudit(answerFn: (prompt: string) => string, problems: Problem
 
 type Db = { from: (t: string) => any };
 /** 監査結果を保存する。保存に失敗したら ok:false(完了扱いにしない) */
-export async function saveAudit(db: Db, r: AuditResult): Promise<{ ok: boolean; id?: string; error?: string }> {
+export async function saveAudit(db: Db, r: AuditResult): Promise<{ ok: boolean; id?: string | undefined; error?: string | undefined }> {
   const { data: a, error: e1 } = await db.from("aet_audits").insert({
     test_version: r.test_version, status: "running", total_score: r.total_score, max_score: r.max_score, accuracy: r.accuracy,
     category_scores: r.category_scores, counts: r.counts, grading_method: r.grading_method, reliability: r.reliability, gpt_reference: r.gpt_reference,

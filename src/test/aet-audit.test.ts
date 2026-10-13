@@ -37,7 +37,7 @@ describe("能力監査", () => {
     expect(r.status).toBe("grading_failed");
   });
   it("7. 監査結果がデータベースに保存される(保存失敗時は完了扱いにしない)", async () => {
-    const rows: Record<string, any[]> = { aet_audits: [], aet_audit_items: [] };
+    const rows: { aet_audits: any[]; aet_audit_items: any[]; [k: string]: any[] } = { aet_audits: [], aet_audit_items: [] };
     const db = (failItems: boolean) => ({
       from: (t: string) => ({
         insert: (v: any) => {
