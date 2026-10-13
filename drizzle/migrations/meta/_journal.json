@@ -8,6 +8,13 @@
       "when": 1791764429553,
       "tag": "0000_aet_knowledge",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791876440385,
+      "tag": "0001_aet_audits",
+      "breakpoints": true
     }
   ]
 }
