@@ -1,5 +1,6 @@
 // AET自作コア: 外部AIのAPIキーを使わず、端末内で回答を生成するエンジン
 import { solve, restate } from './aet-solver.js';
+import { classify, experienceNote } from './aet-experience.js';
 const MEM_KEY = 'aet_core_memory_v1';
 const N = (s) => String(s || '').normalize('NFKC').toLowerCase().trim();
 
@@ -64,7 +65,13 @@ function kbSearch(t) {
 }
 
 export function answer(message, history = [], knowledge = [], opts = {}) {
-  return format(rawAnswer(message, history, knowledge, opts), message);
+  const r = format(rawAnswer(message, history, knowledge, opts), message);
+  // 自動訓練の経験(種類ごとの正解率)を、実際に解いた回答にだけ添える
+  if (!opts.fresh && opts.experience && solve(String(message || ''))) {
+    const note = experienceNote(classify(message), opts.experience);
+    if (note) return { ...r, text: r.text + note };
+  }
+  return r;
 }
 
 const INTRO = '## 👋 自己紹介\nはじめまして、**Chat AET**です！外部のAIに頼らず、自作のしくみで考えて答えるチャットAIです。\n\n### 🛠️ できること\n- 🧮 計算・方程式・数列\n- 🧩 順番や論理の推論\n- 💻 簡単なプログラム作成とデバッグ\n- 🏗️ システム設計のたたき台\n- 📰 ニュース・天気・ゲームなどの最新情報(10分ごとに自動学習)\n- 🧠 名前やメモを覚える\n\n気軽に話しかけてくださいね。';

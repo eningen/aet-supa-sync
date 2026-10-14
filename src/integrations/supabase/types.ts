@@ -121,6 +121,30 @@ export type Database = {
         }
         Relationships: []
       }
+      aet_experience: {
+        Row: {
+          attempts: number
+          correct: number
+          recent_failures: Json
+          type: string
+          updated_at: string
+        }
+        Insert: {
+          attempts?: number
+          correct?: number
+          recent_failures?: Json
+          type: string
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          correct?: number
+          recent_failures?: Json
+          type?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       aet_knowledge: {
         Row: {
           accepted: boolean
@@ -198,6 +222,36 @@ export type Database = {
           items_seen?: number
           note?: string | null
           rejected?: number
+          started_at?: string
+        }
+        Relationships: []
+      }
+      aet_train_runs: {
+        Row: {
+          attempted: number
+          audit_id: string | null
+          correct: number
+          finished_at: string | null
+          id: string
+          note: string | null
+          started_at: string
+        }
+        Insert: {
+          attempted?: number
+          audit_id?: string | null
+          correct?: number
+          finished_at?: string | null
+          id?: string
+          note?: string | null
+          started_at?: string
+        }
+        Update: {
+          attempted?: number
+          audit_id?: string | null
+          correct?: number
+          finished_at?: string | null
+          id?: string
+          note?: string | null
           started_at?: string
         }
         Relationships: []
