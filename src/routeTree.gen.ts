@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiPublicAuditRouteImport } from './routes/api/public/audit'
 import { Route as ApiPublicLearnRouteImport } from './routes/api/public/learn'
+import { Route as ApiPublicTrainRouteImport } from './routes/api/public/train'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,35 +29,50 @@ const ApiPublicLearnRoute = ApiPublicLearnRouteImport.update({
   path: '/api/public/learn',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicTrainRoute = ApiPublicTrainRouteImport.update({
+  id: '/api/public/train',
+  path: '/api/public/train',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/public/audit': typeof ApiPublicAuditRoute
   '/api/public/learn': typeof ApiPublicLearnRoute
+  '/api/public/train': typeof ApiPublicTrainRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/public/audit': typeof ApiPublicAuditRoute
   '/api/public/learn': typeof ApiPublicLearnRoute
+  '/api/public/train': typeof ApiPublicTrainRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/api/public/audit': typeof ApiPublicAuditRoute
   '/api/public/learn': typeof ApiPublicLearnRoute
+  '/api/public/train': typeof ApiPublicTrainRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/public/audit' | '/api/public/learn'
+  fullPaths:
+    '/' | '/api/public/audit' | '/api/public/learn' | '/api/public/train'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/public/audit' | '/api/public/learn'
-  id: '__root__' | '/' | '/api/public/audit' | '/api/public/learn'
+  to: '/' | '/api/public/audit' | '/api/public/learn' | '/api/public/train'
+  id:
+    | '__root__'
+    | '/'
+    | '/api/public/audit'
+    | '/api/public/learn'
+    | '/api/public/train'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiPublicAuditRoute: typeof ApiPublicAuditRoute
   ApiPublicLearnRoute: typeof ApiPublicLearnRoute
+  ApiPublicTrainRoute: typeof ApiPublicTrainRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +98,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicLearnRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/train': {
+      id: '/api/public/train'
+      path: '/api/public/train'
+      fullPath: '/api/public/train'
+      preLoaderRoute: typeof ApiPublicTrainRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +112,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiPublicAuditRoute: ApiPublicAuditRoute,
   ApiPublicLearnRoute: ApiPublicLearnRoute,
+  ApiPublicTrainRoute: ApiPublicTrainRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
