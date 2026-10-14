@@ -21,8 +21,7 @@ export function experienceNote(type, exp) {
   const e = type && exp ? exp[type] : null;
   if (!e || !(Number(e.attempts) >= 3)) return '';
   const rate = Math.round((Number(e.correct) / Number(e.attempts)) * 100);
-  let s = `\n\n### 📈 訓練実績(${TYPE_LABEL[type]})\n[[bar:自動訓練での正解率|${rate}%]]`.replace('%]]', ']]');
-  s = `\n\n### 📈 訓練実績(${TYPE_LABEL[type]})\n[[bar:自動訓練での正解率|${rate}]]`;
+  let s = `\n\n### 📈 訓練実績(${TYPE_LABEL[type]})\n[[bar:自動訓練での正解率|${rate}]]`;
   if (rate < 60) s += '\n⚠️ この種類の問題は訓練でよく間違えています。念のため検算・確認してください。';
   else if (rate < 90) s += '\n🔎 この種類はときどき間違えます。大事な場面では確認をおすすめします。';
   else s += '\n✅ この種類は訓練で安定して正解しています。';

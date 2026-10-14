@@ -1,5 +1,5 @@
 export type CoreResult = { text: string; ids: string[] };
-export function answer(message: string, history?: unknown[], knowledge?: unknown[], opts?: { fresh?: boolean }): CoreResult;
+export function answer(message: string, history?: unknown[], knowledge?: unknown[], opts?: { fresh?: boolean; experience?: Record<string, { attempts: number; correct: number }> }): CoreResult;
 export function answerFresh(message: string): CoreResult;
 export function rate(question: string, result: CoreResult, good: boolean, correction?: string): void;
 export function loadFeedback(): { weights: Record<string, number>; learned: { q: string; a: string; fact?: string }[] };
