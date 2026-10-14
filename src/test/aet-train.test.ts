@@ -9,10 +9,10 @@ describe("AET auto training", () => {
   });
   it("experience counts correct and wrong answers", () => {
     const e = updateExperience({}, [{ type: "arith", correct: true }, { type: "arith", correct: false }]);
-    expect(e.arith).toEqual({ attempts: 2, correct: 1 });
+    expect(e['arith']).toEqual({ attempts: 2, correct: 1 });
   });
   it("older results fade by 10% each run", () => {
-    expect(updateExperience({ arith: { attempts: 10, correct: 10 } }, []).arith).toEqual({ attempts: 9, correct: 9 });
+    expect(updateExperience({ arith: { attempts: 10, correct: 10 } }, [])['arith']).toEqual({ attempts: 9, correct: 9 });
   });
   it("answers with experience show the training record, fresh answers do not", () => {
     const exp = { arith: { attempts: 10, correct: 9 } };
