@@ -47,13 +47,13 @@ export function finalNumber(answer: string): number | null {
   const m = marked.at(-1)?.[1] ?? s.match(/-?\d+(?:\.\d+)?/g)?.at(-1);
   return m === undefined ? null : Number(m);
 }
-const numeric = (expected: number) => (a: string): Grade => {
+export const numeric = (expected: number) => (a: string): Grade => {
   const v = finalNumber(stripSelfEvaluation(a));
   if (v === null) return { score: 0, status: "wrong", reason: "数値の答えがありません" };
   return Math.abs(v - expected) < 1e-6 ? { score: 10, status: "correct", reason: `期待値 ${expected} と一致` } : { score: 0, status: "wrong", reason: `答え ${v} は期待値 ${expected} と不一致` };
 };
 /** 結論部分(「答え」を含む行、なければ全体)に正解が入り、誤答候補が入っていないか */
-const conclusion = (must: RegExp, wrong: RegExp[]) => (a: string): Grade => {
+export const conclusion = (must: RegExp, wrong: RegExp[]) => (a: string): Grade => {
   const body = stripSelfEvaluation(a);
   const line = body.split("\n").find((l) => /答え/.test(l)) ?? body;
   if (!must.test(line)) return { score: 0, status: "wrong", reason: "結論に正解が含まれていません" };
