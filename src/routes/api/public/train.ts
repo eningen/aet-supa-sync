@@ -46,7 +46,7 @@ export const Route = createFileRoute("/api/public/train")({
           finished_at: new Date().toISOString(), attempted: results.length, correct, audit_id: saved.id ?? null,
           note: [expErr?.message, saved.ok ? "" : `監査保存: ${saved.error}`].filter(Boolean).join(" / ") || null,
         }).eq("id", run.id);
-        return Response.json({ trained: results.length, correct, experience: exp, audit: { id: saved.id, saved: saved.ok, score: au.total_score, max: au.max_score, accuracy: au.accuracy, brier: au.reliability.calibration_brier } }, { status: expErr || !saved.id ? 500 : 200 });
+        return Response.json({ trained: results.length, correct, experience: exp, audit: { id: saved.id, saved: saved.ok, score: au.total_score, max: au.max_score, accuracy: au.accuracy, brier: au.reliability['calibration_brier'] } }, { status: expErr || !saved.id ? 500 : 200 });
       },
     },
   },
