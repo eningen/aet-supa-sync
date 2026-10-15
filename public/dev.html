@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chat AET 開発環境</title>
+<style>
+:root{--bg:#0f1115;--card:#181b22;--fg:#e8e8ea;--mut:#9aa0aa;--acc:#f0a64a;--ok:#5bd38a;--ng:#ff6b6b}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
+header{padding:14px 18px;border-bottom:1px solid #2a2e38;display:flex;gap:12px;align-items:center}
+header a{color:var(--acc);margin-left:auto;text-decoration:none}
+main{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px}
+@media(max-width:800px){main{grid-template-columns:1fr}}
+section{background:var(--card);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
+textarea,input{background:#0b0d11;color:var(--fg);border:1px solid #2a2e38;border-radius:8px;padding:10px;font:13px ui-monospace,monospace}
+textarea{min-height:300px;resize:vertical}
+button{background:var(--acc);color:#111;border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
+pre{background:#0b0d11;border-radius:8px;padding:10px;min-height:120px;white-space:pre-wrap;margin:0;font-size:13px}
+.ok{color:var(--ok)}.ng{color:var(--ng)}.mut{color:var(--mut);font-size:12px}
+.row{display:flex;gap:8px}.row input{flex:1}
+</style></head><body>
+<header><b>🛠️ Chat AET 開発環境</b><span class="mut">コードは端末内の隔離環境で実行(3秒で強制停止)</span><a href="/chat.html">チャットへ →</a></header>
+<main>
+<section>
+  <div class="row"><input id="ask" placeholder="例: 素数か判定する関数を書いて。関数名は isPrime"><button id="gen">AETに書かせる</button></div>
+  <textarea id="code">function add(a, b) {
+  return a + b;
+}
+console.log(add(2, 3));</textarea>
+  <div class="row"><button id="run">▶ 実行</button><button id="fix" style="background:#3a3f4b;color:var(--fg)">🐞 AETにバグを直させる</button></div>
+</section>
+<section>
+  <b>出力</b><pre id="out" class="mut">まだ実行していません</pre>
+  <b>テスト(1行1件: 式 =&gt; 期待値)</b>
+  <textarea id="tests" style="min-height:90px">add(2, 3) => 5
+add(-1, 1) => 0</textarea>
+  <button id="test">✅ テスト実行</button><pre id="tout" class="mut"></pre>
+</section>
+</main>
+<script type="module">
+import { answerFresh } from "/aet-core.js";
+const $ = (id) => document.getElementById(id);
+function sandbox(src, ms = 3000) {
+  const body = `const logs=[];const fmt=v=>typeof v==='string'?v:JSON.stringify(v);
+console.log=(...a)=>logs.push(a.map(fmt).join(' '));console.error=console.log;
+self.fetch=undefined;self.XMLHttpRequest=undefined;self.importScripts=undefined;
+onmessage=e=>{try{const r=(0,eval)(e.data);postMessage({ok:true,logs,result:r===undefined?undefined:fmt(r)})}catch(err){postMessage({ok:false,logs,error:String(err)})}}`;
+  const w = new Worker(URL.createObjectURL(new Blob([body], { type: "text/javascript" })));
+  return new Promise((res) => {
+    const t = setTimeout(() => { w.terminate(); res({ ok: false, logs: [], error: "タイムアウト(3秒)。無限ループの可能性があります" }); }, ms);
+    w.onmessage = (e) => { clearTimeout(t); w.terminate(); res(e.data); };
+    w.postMessage(src);
+  });
+}
+const extract = (t) => (t.match(/```(?:js|javascript)?\n([\s\S]*?)```/) || [])[1];
+function aet(q) {
+  const code = extract(answerFresh(q).text);
+  if (code) $("code").value = code.trim(); else $("out").textContent = "AETはこの依頼のコードを書けませんでした(対応: 素数・階乗・フィボナッチ・FizzBuzz・逆順・合計・最大・回文 など)";
+}
+$("gen").onclick = () => aet($("ask").value);
+$("fix").onclick = () => aet("このコードのバグを直して\n```js\n" + $("code").value + "\n```");
+$("run").onclick = async () => {
+  const r = await sandbox($("code").value);
+  $("out").className = r.ok ? "" : "ng";
+  $("out").textContent = [...r.logs, r.ok ? (r.result !== undefined ? "→ " + r.result : "") : "❌ " + r.error].filter(Boolean).join("\n") || "(出力なし)";
+};
+$("test").onclick = async () => {
+  const lines = $("tests").value.split("\n").map((l) => l.split("=>")).filter((x) => x.length === 2);
+  let pass = 0; const out = [];
+  for (const [ex, want] of lines) {
+    const r = await sandbox($("code").value + "\n;JSON.stringify(" + ex.trim() + ")");
+    const got = r.ok ? r.result : "エラー: " + r.error;
+    let ok = false; try { ok = r.ok && JSON.stringify(JSON.parse(got)) === JSON.stringify(JSON.parse(want.trim())); } catch { ok = got === want.trim(); }
+    if (ok) pass++; out.push(`${ok ? "✅" : "❌"} ${ex.trim()} → ${got}(期待 ${want.trim()})`);
+  }
+  $("tout").className = ""; $("tout").textContent = `${pass}/${lines.length} 合格\n` + out.join("\n");
+};
+</script></body></html>
