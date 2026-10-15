@@ -31,7 +31,7 @@ console.log(add(2, 3));</textarea>
   <b>テスト(1行1件: 式 =&gt; 期待値)</b>
   <textarea id="tests" style="min-height:90px">add(2, 3) => 5
 add(-1, 1) => 0</textarea>
-  <button id="test">✅ テスト実行</button><pre id="tout" class="mut"></pre>
+  <div class="row"><button id="test">✅ テスト実行</button><button id="auto">🔁 合格するまで自動で直す</button></div><pre id="tout" class="mut"></pre>
 </section>
 </main>
 <script type="module">
@@ -61,7 +61,7 @@ $("run").onclick = async () => {
   $("out").className = r.ok ? "" : "ng";
   $("out").textContent = [...r.logs, r.ok ? (r.result !== undefined ? "→ " + r.result : "") : "❌ " + r.error].filter(Boolean).join("\n") || "(出力なし)";
 };
-$("test").onclick = async () => {
+async function runTests() {
   const lines = $("tests").value.split("\n").map((l) => l.split("=>")).filter((x) => x.length === 2);
   let pass = 0; const out = [];
   for (const [ex, want] of lines) {
@@ -70,6 +70,22 @@ $("test").onclick = async () => {
     let ok = false; try { ok = r.ok && JSON.stringify(JSON.parse(got)) === JSON.stringify(JSON.parse(want.trim())); } catch { ok = got === want.trim(); }
     if (ok) pass++; out.push(`${ok ? "✅" : "❌"} ${ex.trim()} → ${got}(期待 ${want.trim()})`);
   }
-  $("tout").className = ""; $("tout").textContent = `${pass}/${lines.length} 合格\n` + out.join("\n");
+  return { pass, total: lines.length, text: `${pass}/${lines.length} 合格\n` + out.join("\n") };
+}
+$("test").onclick = async () => { const r = await runTests(); $("tout").className = ""; $("tout").textContent = r.text; };
+// 自立モード: テスト→失敗なら自分で修正→再テスト を合格まで繰り返す(最大5回)
+$("auto").onclick = async () => {
+  const log = [];
+  for (let i = 1; i <= 5; i++) {
+    const r = await runTests();
+    log.push(`【${i}回目】` + r.text);
+    $("tout").textContent = log.join("\n\n");
+    if (r.total && r.pass === r.total) { log.push("🎉 全テスト合格。公開してOKです"); break; }
+    const before = $("code").value;
+    aet("このコードのバグを直して\n```js\n" + before + "\n```");
+    if ($("code").value === before) { log.push("⚠️ AETにはこれ以上直せませんでした。人の確認が必要です"); break; }
+    if (i === 5) log.push("⚠️ 5回直しても合格しませんでした。人の確認が必要です");
+  }
+  $("tout").className = ""; $("tout").textContent = log.join("\n\n");
 };
 </script></body></html>
