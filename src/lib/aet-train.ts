@@ -40,10 +40,28 @@ const GEN: ((r: () => number, i: number) => TypedProblem)[] = [
       "total が正しい合計を返す", codeGrader("total", [{ args: [xs], out: xs.reduce((a, b) => a + b, 0) }, { args: [[]], out: 0 }])); },
 ];
 
-/** 種類をまんべんなく含む n 問を作る */
-export function generateProblems(seed: number, n: number): TypedProblem[] {
+export const TYPES = ["arith", "linear", "sequence", "order", "syllogism", "code", "debug"];
+
+/** 種類をまんべんなく含む n 問を作る。focus を渡すと半分をその種類に集中させる */
+export function generateProblems(seed: number, n: number, focus?: string): TypedProblem[] {
   const r = rng(seed);
-  return Array.from({ length: n }, (_, i) => GEN[i % GEN.length]!(r, i));
+  const fi = focus ? TYPES.indexOf(focus) : -1;
+  return Array.from({ length: n }, (_, i) => {
+    const g = fi >= 0 && i % 2 === 1 ? fi : i % GEN.length;
+    return GEN[g]!(r, i);
+  });
+}
+
+/** 自分で目標を決める: 一番正解率が低い種類(未経験は50%扱い)。全部90%以上なら目標なし */
+export function chooseGoal(exp: Experience): { type: string | null; rate: number; reason: string } {
+  let best: string | null = null, low = 2;
+  for (const t of TYPES) {
+    const e = exp[t];
+    const rate = e && e.attempts > 0 ? e.correct / e.attempts : 0.5;
+    if (rate < low) { low = rate; best = t; }
+  }
+  if (low >= 0.9) return { type: null, rate: low, reason: "全分野が90%以上のため、まんべんなく復習" };
+  return { type: best, rate: low, reason: `正解率が一番低い「${best}」(${Math.round(low * 100)}%)を重点訓練` };
 }
 
 /** 経験の更新: 古い結果ほど薄める(直近の実力を重視) */

@@ -18,13 +18,14 @@ export const Route = createFileRoute("/api/public/train")({
         const { data: run, error: runErr } = await supabaseAdmin.from("aet_train_runs").insert({}).select("id").single();
         if (runErr || !run) return Response.json({ error: runErr?.message }, { status: 500 });
 
-        // ① 訓練(記憶なしで解き、客観採点)
-        const seed = Date.now();
-        const train = generateProblems(seed, TRAIN_N);
-        const tr = runAudit((q) => answerFresh(q).text, train);
-        const results = tr.items.map((it, i) => ({ type: train[i]!.type, correct: it.status === "correct", prompt: it.prompt, reason: it.reason }));
+        // ① 経験から自分で目標(弱点)を決め、そこを重点的に訓練
         const { data: rows } = await supabaseAdmin.from("aet_experience").select("*");
         const old: Experience = Object.fromEntries((rows ?? []).map((r) => [r.type, { attempts: Number(r.attempts), correct: Number(r.correct) }]));
+        const goal = chooseGoal(old);
+        const seed = Date.now();
+        const train = generateProblems(seed, TRAIN_N, goal.type ?? undefined);
+        const tr = runAudit((q) => answerFresh(q).text, train);
+        const results = tr.items.map((it, i) => ({ type: train[i]!.type, correct: it.status === "correct", prompt: it.prompt, reason: it.reason }));
         const exp = updateExperience(old, results);
         const now = new Date().toISOString();
         const { error: expErr } = await supabaseAdmin.from("aet_experience").upsert(Object.entries(exp).map(([type, v]) => ({

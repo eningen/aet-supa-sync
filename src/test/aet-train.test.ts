@@ -31,3 +31,18 @@ describe("AET auto training", () => {
     expect(r.counts.correct).toBeGreaterThan(14);
   });
 });
+
+import { chooseGoal } from "@/lib/aet-train";
+describe("AET self-chosen goal", () => {
+  it("picks the weakest type as its goal", () => {
+    const all = Object.fromEntries(["arith","linear","sequence","order","syllogism","code","debug"].map((t) => [t, { attempts: 10, correct: 10 }]));
+    expect(chooseGoal({ ...all, debug: { attempts: 10, correct: 3 } }).type).toBe("debug");
+  });
+  it("has no goal when every type is 90% or better", () => {
+    const all = Object.fromEntries(["arith","linear","sequence","order","syllogism","code","debug"].map((t) => [t, { attempts: 10, correct: 9 }]));
+    expect(chooseGoal(all).type).toBeNull();
+  });
+  it("half of the training goes to the goal type", () => {
+    expect(generateProblems(1, 28, "order").filter((p) => p.type === "order").length).toBeGreaterThanOrEqual(14);
+  });
+});
