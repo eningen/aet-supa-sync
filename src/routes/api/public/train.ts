@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { runAudit, saveAudit } from "@/lib/aet-audit";
-import { brier, generateProblems, updateExperience, withExperienceCheck, type Experience } from "@/lib/aet-train";
+import { brier, chooseGoal, generateProblems, updateExperience, withExperienceCheck, type Experience } from "@/lib/aet-train";
 import { answer, answerFresh } from "../../../../public/aet-core.js";
 
 const TRAIN_N = 28;
