@@ -45,9 +45,9 @@ export const Route = createFileRoute("/api/public/train")({
         const correct = results.filter((x) => x.correct).length;
         await supabaseAdmin.from("aet_train_runs").update({
           finished_at: new Date().toISOString(), attempted: results.length, correct, audit_id: saved.id ?? null,
-          note: [expErr?.message, saved.ok ? "" : `監査保存: ${saved.error}`].filter(Boolean).join(" / ") || null,
+          note: [`目標: ${goal.reason}`, expErr?.message, saved.ok ? "" : `監査保存: ${saved.error}`].filter(Boolean).join(" / ") || null,
         }).eq("id", run.id);
-        return Response.json({ trained: results.length, correct, experience: exp, audit: { id: saved.id, saved: saved.ok, score: au.total_score, max: au.max_score, accuracy: au.accuracy, brier: au.reliability['calibration_brier'] } }, { status: expErr || !saved.id ? 500 : 200 });
+        return Response.json({ goal, trained: results.length, correct, experience: exp, audit: { id: saved.id, saved: saved.ok, score: au.total_score, max: au.max_score, accuracy: au.accuracy, brier: au.reliability['calibration_brier'] } }, { status: expErr || !saved.id ? 500 : 200 });
       },
     },
   },
