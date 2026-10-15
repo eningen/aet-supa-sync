@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { runAudit, saveAudit } from "@/lib/aet-audit";
-import { brier, generateProblems, updateExperience, withExperienceCheck, type Experience } from "@/lib/aet-train";
+import { brier, chooseGoal, generateProblems, updateExperience, withExperienceCheck, type Experience } from "@/lib/aet-train";
 import { answer, answerFresh } from "../../../../public/aet-core.js";
 
 const TRAIN_N = 28;
@@ -18,13 +18,14 @@ export const Route = createFileRoute("/api/public/train")({
         const { data: run, error: runErr } = await supabaseAdmin.from("aet_train_runs").insert({}).select("id").single();
         if (runErr || !run) return Response.json({ error: runErr?.message }, { status: 500 });
 
-        // ① 訓練(記憶なしで解き、客観採点)
-        const seed = Date.now();
-        const train = generateProblems(seed, TRAIN_N);
-        const tr = runAudit((q) => answerFresh(q).text, train);
-        const results = tr.items.map((it, i) => ({ type: train[i]!.type, correct: it.status === "correct", prompt: it.prompt, reason: it.reason }));
+        // ① 経験から自分で目標(弱点)を決め、そこを重点的に訓練
         const { data: rows } = await supabaseAdmin.from("aet_experience").select("*");
         const old: Experience = Object.fromEntries((rows ?? []).map((r) => [r.type, { attempts: Number(r.attempts), correct: Number(r.correct) }]));
+        const goal = chooseGoal(old);
+        const seed = Date.now();
+        const train = generateProblems(seed, TRAIN_N, goal.type ?? undefined);
+        const tr = runAudit((q) => answerFresh(q).text, train);
+        const results = tr.items.map((it, i) => ({ type: train[i]!.type, correct: it.status === "correct", prompt: it.prompt, reason: it.reason }));
         const exp = updateExperience(old, results);
         const now = new Date().toISOString();
         const { error: expErr } = await supabaseAdmin.from("aet_experience").upsert(Object.entries(exp).map(([type, v]) => ({
@@ -44,9 +45,9 @@ export const Route = createFileRoute("/api/public/train")({
         const correct = results.filter((x) => x.correct).length;
         await supabaseAdmin.from("aet_train_runs").update({
           finished_at: new Date().toISOString(), attempted: results.length, correct, audit_id: saved.id ?? null,
-          note: [expErr?.message, saved.ok ? "" : `監査保存: ${saved.error}`].filter(Boolean).join(" / ") || null,
+          note: [`目標: ${goal.reason}`, expErr?.message, saved.ok ? "" : `監査保存: ${saved.error}`].filter(Boolean).join(" / ") || null,
         }).eq("id", run.id);
-        return Response.json({ trained: results.length, correct, experience: exp, audit: { id: saved.id, saved: saved.ok, score: au.total_score, max: au.max_score, accuracy: au.accuracy, brier: au.reliability['calibration_brier'] } }, { status: expErr || !saved.id ? 500 : 200 });
+        return Response.json({ goal, trained: results.length, correct, experience: exp, audit: { id: saved.id, saved: saved.ok, score: au.total_score, max: au.max_score, accuracy: au.accuracy, brier: au.reliability['calibration_brier'] } }, { status: expErr || !saved.id ? 500 : 200 });
       },
     },
   },
