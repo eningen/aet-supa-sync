@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-const TITLE = "Chat AET | 6つのAIを統合";
-const DESC = "Chat AET - 6つのAIを統合した、あなたと一緒に成長するAI";
+const TITLE = "Chat AET | 自作コアと学習知識のチャット";
+const DESC = "外部AIに頼らないChat AET。学習した情報を使う会話、検証済み修正の再利用、端末内の記憶に対応。";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -18,9 +18,9 @@ export const Route = createFileRoute("/")({
 });
 
 const cards = [
-  { t: "🧠 6モデル統合", d: "Qwen・GPT-OSS・DeepSeek・Llama・Mistral・Geminiの強みを連携し、最終回答をChat AETとして1つにまとめます。" },
-  { t: "💾 長期記憶", d: "ログインユーザーごとに重要な記憶と自己評価の学習記録を保存し、次の回答の文脈として再利用します。" },
-  { t: "🔎 最新情報", d: "検索・天気などの外部情報機能と画像入力にも対応します。" },
+  { t: "🧠 自作コア", d: "外部AIに頼らず、計算・推論・対応するコードの作成を行います。" },
+  { t: "💾 記憶と経験", d: "好みや検証済みの修正をこの端末に記録します。" },
+  { t: "🔎 学習知識", d: "集めた情報を出典と一致度を添えてお伝えします。" },
 ];
 
 function Home() {
@@ -29,13 +29,13 @@ function Home() {
       <section className="mx-auto max-w-3xl px-6 py-16 text-center">
         <div className="font-extrabold tracking-[0.1em]">CHAT AET</div>
         <div className="mx-auto my-8 grid h-24 w-24 place-items-center rounded-[30px] bg-primary text-5xl">🤖</div>
-        <h1 className="text-4xl font-bold leading-tight sm:text-6xl">6つのAIを統合。<br />ひとつの相棒へ。</h1>
+        <h1 className="text-4xl font-bold leading-tight sm:text-6xl">Chat AET</h1>
         <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
-          Qwen・GPT-OSS・DeepSeek・Llama・Mistral・Geminiの6つのAIを連携し、それぞれの得意分野を活かして1つのChat AETとして回答します。
+          自作コアで考え、学んだ情報と確認済みの経験を使ってお話しします。
         </p>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           <a className="rounded-xl bg-primary px-5 py-3 font-bold text-primary-foreground" href="/chat.html?v=20260906-1">👤 Chat AETを使う</a>
-          <a className="rounded-xl border bg-background px-5 py-3 font-bold" href="/image.html">🎨 AI画像を作る</a>
+          <a className="rounded-xl border bg-background px-5 py-3 font-bold" href="/dev.html">🛠️ 開発環境</a>
           <a className="rounded-xl border bg-background px-5 py-3 font-bold" href="/auth.html">📧 新規登録・ログイン</a>
         </div>
       </section>
@@ -52,7 +52,7 @@ function Home() {
           </div>
         </div>
       </section>
-      <footer className="px-6 py-8 text-center text-xs text-muted-foreground">Chat AET · 6-Model Integrated AI</footer>
+      <footer className="px-6 py-8 text-center text-xs text-muted-foreground">Chat AET · 自作推論コア</footer>
     </div>
   );
 }
