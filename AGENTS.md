@@ -8,3 +8,7 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Keep AET inference deterministic and independent of external AI APIs; learned news remains source-grounded rather than invented article detail.
+- Keep dialogue preferences and exact test-validated repair pairs in dedicated browser-safe public modules; fresh audits must bypass both so capability scores cannot come from memorized answers.
+- Apply stored repairs only to identical code and retest them in the development sandbox; a passing test set is not permission to publish or evidence of arbitrary game-generation ability.
