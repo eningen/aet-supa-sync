@@ -1,6 +1,8 @@
 // AET自作コア: 外部AIのAPIキーを使わず、端末内で回答を生成するエンジン
 import { solve, restate } from './aet-solver.js';
 import { classify, experienceNote } from './aet-experience.js';
+import { rememberDialogue, dialogueState, dialogueReply, conversationalLead, clearDialogue } from './aet-dialogue.js';
+import { reviewCode, clearRepairs } from './aet-review.js';
 const MEM_KEY = 'aet_core_memory_v1';
 const N = (s) => String(s || '').normalize('NFKC').toLowerCase().trim();
 
@@ -65,7 +67,14 @@ function kbSearch(t) {
 }
 
 export function answer(message, history = [], knowledge = [], opts = {}) {
+  if (!opts.fresh) rememberDialogue(message);
   const r = format(rawAnswer(message, history, knowledge, opts), message);
+  if (!opts.fresh && /```/.test(r.text)) {
+    r.text = r.text.replace(/```(?:js|javascript)\n([\s\S]*?)```/g, (block, code) => {
+      const reviewed = reviewCode(code);
+      return reviewed.applied ? `\`\`\`js\n${reviewed.code.trim()}\n\`\`\`\n過去にテストで確認した修正を使いました。今回の条件でも開発環境で再テストしてください。` : block;
+    });
+  }
   // 自動訓練の経験(種類ごとの正解率)を、実際に解いた回答にだけ添える
   if (!opts.fresh && opts.experience && solve(String(message || ''))) {
     const note = experienceNote(classify(message), opts.experience);
@@ -90,7 +99,12 @@ function rawAnswer(message, history = [], knowledge = [], opts = {}) {
   if (/自己紹介|あなた(のこと|について)|君(のこと|について)|何ができる|なにができる|できることは/.test(t)) return INTRO;
   if (/(何点|点数|gpt.{0,6}(級|並み|相当|レベル)|能力を(評価|採点))/.test(t) && !/(問題|解いて|答えて)/.test(t))
     return '## 📏 能力について\n自分で自分に点数を付けることはしません。実力は「能力監査」ページで、実際に問題を解いた答えを決められた基準で採点して確かめます。';
+  if (!opts.fresh && /バグ|デバッグ|直して|修正/.test(raw)) {
+    const code = raw.match(/```(?:js|javascript)?\n([\s\S]*?)```/)?.[1];
+    if (code) { const reviewed = reviewCode(code); if (reviewed.applied) return `## 🐞 過去の修正経験\n以前テストに合格した修正を使いました。今回の条件でも再テストが必要です。\n\`\`\`js\n${reviewed.code.trim()}\n\`\`\``; }
+  }
   const solved = solve(raw); if (solved) return solved;
+  if (!opts.fresh) { const reply = dialogueReply(raw, history, dialogueState()); if (reply) return reply; }
 
   for (const [re, a] of GREET) if (re.test(t)) return mem.facts.name && /こんにちは|おはよう|こんばんは/.test(a) ? a.replace('！', `、${mem.facts.name}さん！`) : a;
 
@@ -99,7 +113,7 @@ function rawAnswer(message, history = [], knowledge = [], opts = {}) {
   if ((m = raw.match(/(?:私|僕|俺|わたし)の名前は\s*(.+?)(?:です|だよ|だ)?[。!！]?$/))) { mem.facts.name = m[1].trim(); saveMem(mem); return `${mem.facts.name}さんですね。覚えました！`; }
   if ((m = raw.match(/^(?:覚えて|おぼえて)[:：、\s]*(.+)$/) || raw.match(/^(.+?)を?(?:覚えて|おぼえて)(?:おいて)?[。!！]?$/))) { mem.notes.push(m[1].trim()); mem.notes = mem.notes.slice(-50); saveMem(mem); return `「${m[1].trim()}」を覚えました。`; }
   if (/(覚えてること|覚えたこと|記憶).*(教えて|ある|何)/.test(t)) return mem.notes.length ? '覚えていること:\n' + mem.notes.map((n) => '・' + n).join('\n') : 'まだ何も覚えていません。「〇〇を覚えて」と言ってください。';
-  if (/(忘れて|記憶を消して|リセット)/.test(t)) { saveMem({ facts: {}, notes: [] }); return '記憶をすべて消しました。'; }
+  if (/(忘れて|記憶を消して|リセット)/.test(t)) { saveMem({ facts: {}, notes: [] }); clearDialogue(); clearRepairs(); return '記憶をすべて消しました。'; }
 
   const now = new Date();
   if (/(今|いま)?何時|時刻|時間を教えて/.test(t)) return `今は ${now.getHours()}時${now.getMinutes()}分 です。`;
@@ -113,7 +127,7 @@ function rawAnswer(message, history = [], knowledge = [], opts = {}) {
   if ((m = raw.match(/(.+?)と(.+?)(?:どっち|どちら)/))) return `迷いますね。私なら「${Math.random() < 0.5 ? m[1] : m[2]}」を選びます。`;
 
   const learned = opts.fresh ? null : learnedSearch(t); if (learned) return learned;
-  const live = knowledgeAnswer(t, knowledge); if (live) return live;
+  const live = knowledgeAnswer(t, knowledge, history); if (live) return live;
   const k = kbSearch(t); if (k) return k;
   const note = mem.notes.find((n) => t.length > 1 && N(n).split(/[\s、。はがをの]/).some((w) => w.length > 1 && t.includes(w)));
   if (note) return `以前「${note}」と教えてもらいましたね。`;
@@ -123,7 +137,7 @@ function rawAnswer(message, history = [], knowledge = [], opts = {}) {
   return ['なるほど、そうなんですね。もう少し詳しく教えてください。', 'お話ありがとうございます！それについてどう思いますか？', 'いいですね。他にも気になることはありますか？'][Math.floor(Math.random() * 3)];
 }
 
-export function memoryCount() { const m = loadMem(); return m.notes.length + Object.keys(m.facts).length; }
+export function memoryCount() { const m = loadMem(); return m.notes.length + Object.keys(m.facts).length + dialogueState().preferences.length; }
 
 // ===== 自動学習の知識から引用 =====
 const FB_KEY = 'aet_core_feedback_v1';
@@ -147,30 +161,42 @@ function learnedSearch(t) {
   return best.a + '\n\n<<src:過去の訓練(ユーザー評価済み)>>';
 }
 
-function knowledgeAnswer(t, rows) {
+function knowledgeAnswer(t, rows, history = []) {
   if (!rows?.length) return null;
-  const f = loadFeedback(); const q = bigrams(t);
-  const cat = Object.keys(CAT_WORDS).find((c) => CAT_WORDS[c].test(t));
+  const f = loadFeedback();
+  const followup = /^(それ|その|これ|もっと|詳しく|続き)/.test(t);
+  const previous = followup ? [...history].reverse().find(x => x?.role === 'user' && !/^(それ|その|これ|もっと|詳しく|続き)/.test(N(x.content))) : null;
+  const query = previous ? N(previous.content) + ' ' + t : t;
+  const meaningful = query.replace(/最近|最新|ニュース|情報|教えて|について|どう|ですか|詳しく|もっと|好き|知りたい|ある|何か|それ|その|これ|[?？]/g, '').trim();
+  const q = bigrams(meaningful);
+  const cat = Object.keys(CAT_WORDS).find((c) => CAT_WORDS[c].test(query));
+  const broad = !meaningful || /^(ゲーム|天気|社会|家庭|youtube|sns|流行)$/.test(meaningful);
   const scored = rows.map((r) => {
-    const terms = r.terms || [];
-    let s = q.filter((x) => terms.includes(x)).length / Math.max(3, q.length);
-    if (cat && r.category === cat) s += 0.35;
-    s += (r.confidence / 100) * 0.15 + (f.weights[r.id] || 0) * 0.1;
+    const terms = bigrams(r.title + ' ' + r.summary);
+    const overlap = q.filter(x => terms.includes(x)).length / Math.max(1, q.length);
+    let s = overlap;
+    if (broad && cat && r.category === cat) s += 0.6;
+    if (!broad && overlap < 0.3) s = 0;
+    if (s > 0) s += (Number(r.confidence) / 100) * 0.1 + (f.weights[r.id] || 0) * 0.03;
+    if (r.accepted === false || !r.title) s = 0;
     return { r, s };
-  }).filter((x) => x.s > 0.4).sort((a, b) => b.s - a.s);
-  if (!scored.length) return null;
-  const top = scored.slice(0, cat ? 4 : 3).map((x) => x.r);
+  }).filter((x) => x.s >= 0.4).sort((a, b) => b.s - a.s || Date.parse(b.r.updated_at) - Date.parse(a.r.updated_at));
+  if (!scored.length) return cat || followup ? { text: 'その話題に合う情報は、今ある学習記録では確認できませんでした。知っていることと推測は分けてお答えしたいので、話題の名前をもう少し具体的に教えてください。', ids: [] } : null;
+  const top = scored.slice(0, followup ? 1 : 2).map((x) => x.r);
   const icon = { 'ニュース': '📰', '社会': '🏛️', '家庭': '🏠', 'YouTube': '▶️', 'SNS': '💬', 'ゲーム': '🎮', '流行': '🔥', '天気': '🌤️' };
   const head = cat || top[0].category;
   const time = new Date(top[0].updated_at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const out = [`## ${icon[head] || '📚'} ${head}の最新情報`, `自動学習で集めた知識から、信頼度の高いものを引用します(${time}更新)。`, ''];
+  const out = [`## ${icon[head] || '📚'} ${head}の話題`, conversationalLead(t, dialogueState()), ''];
   top.forEach((r, i) => {
-    out.push(`### ${i + 1}. ${r.title}`);
-    if (r.category === '天気') out.push(...r.summary.split('\n').map((l) => '- ' + l));
-    out.push(`[[bar:信頼度 ${r.agree_count}/${r.total_sources}サイト一致|${r.confidence}]]`);
+    const summary = String(r.summary || '').replace(/<[^>]*>/g, '').trim();
+    out.push(`**${r.title}**という情報が入っています。`);
+    // RSS records contain source headlines, not article bodies: never invent details.
+    if (summary && summary !== r.title && !/一致|サイト|信頼度/.test(summary)) out.push(summary.split(/(?<=。)|\n/).filter(Boolean).slice(0, 2).join(' ').slice(0, 320));
+    out.push(`[[bar:情報源の一致度 ${r.agree_count}/${r.total_sources}|${r.confidence}]]`);
     out.push(`<<src:${(r.sources || []).map((s) => s.publisher).join('・')}>>`, '');
   });
-  out.push('### 🧭 まとめ', top.length > 1 ? `いま「${head}」では ${top.length} 件の話題が複数サイトで確認されています。気になる話題があれば詳しく聞いてください。` : '複数のサイトで確認できた情報です。');
+  out.push(`記録の更新は${time}です。一致度は内容が正しい確率ではありません。`);
+  if (followup) out.push('記録にある範囲でお伝えしました。記事本文の詳細までは確認できていません。');
   return { text: out.join('\n'), ids: top.map((r) => r.id) };
 }
 
