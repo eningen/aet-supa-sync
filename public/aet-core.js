@@ -169,8 +169,8 @@ function knowledgeAnswer(t, rows, history = []) {
   const query = previous ? N(previous.content) + ' ' + t : t;
   const meaningful = query.replace(/最近|最新|ニュース|情報|教えて|について|どう|ですか|詳しく|もっと|好き|知りたい|ある|何か|それ|その|これ|[?？]/g, '').trim();
   const cat = Object.keys(CAT_WORDS).find((c) => CAT_WORDS[c].test(query));
-  const broad = !meaningful || /^(ゲーム|天気|社会|家庭|youtube|sns|流行)$/.test(meaningful);
   const specific = meaningful.replace(/ゲーム|天気|社会|家庭|youtube|sns|流行|ニュース/gi, '').replace(/^[のはがを\s]+|[のはがを\s]+$/g, '');
+  const broad = !specific;
   const q = bigrams(broad ? meaningful : specific);
   const scored = rows.map((r) => {
     const terms = bigrams(r.title + ' ' + r.summary);
