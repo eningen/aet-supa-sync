@@ -3,6 +3,7 @@ import { solve, restate } from './aet-solver.js';
 import { classify, experienceNote } from './aet-experience.js';
 import { rememberDialogue, dialogueState, dialogueReply, conversationalLead, clearDialogue } from './aet-dialogue.js';
 import { reviewCode, clearRepairs } from './aet-review.js';
+import { skillAnswer } from './aet-skills.js';
 const MEM_KEY = 'aet_core_memory_v1';
 const N = (s) => String(s || '').normalize('NFKC').toLowerCase().trim();
 
@@ -103,6 +104,7 @@ function rawAnswer(message, history = [], knowledge = [], opts = {}) {
     const code = raw.match(/```(?:js|javascript)?\n([\s\S]*?)```/)?.[1];
     if (code) { const reviewed = reviewCode(code); if (reviewed.applied) return `## 🐞 過去の修正経験\n以前テストに合格した修正を使いました。今回の条件でも再テストが必要です。\n\`\`\`js\n${reviewed.code.trim()}\n\`\`\``; }
   }
+  if (!opts.fresh) { const learnedSkill = skillAnswer(raw, opts.skills); if (learnedSkill) return learnedSkill; }
   const solved = solve(raw); if (solved) return solved;
   if (!opts.fresh) { const reply = dialogueReply(raw, history, dialogueState()); if (reply) return reply; }
 

@@ -226,6 +226,30 @@ export type Database = {
         }
         Relationships: []
       }
+      aet_skills: {
+        Row: {
+          evidence: Json
+          id: string
+          updated_at: string
+          validated: boolean
+          version: number
+        }
+        Insert: {
+          evidence?: Json
+          id: string
+          updated_at?: string
+          validated?: boolean
+          version?: number
+        }
+        Update: {
+          evidence?: Json
+          id?: string
+          updated_at?: string
+          validated?: boolean
+          version?: number
+        }
+        Relationships: []
+      }
       aet_train_runs: {
         Row: {
           attempted: number

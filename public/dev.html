@@ -35,7 +35,8 @@ add(-1, 1) => 0</textarea>
 </section>
 </main>
 <script type="module">
-import { answerFresh } from "/aet-core.js";
+import { answer } from "/aet-core.js";
+import { loadSkills, checkedSkills } from "/aet-skill-client.js";
 import { reviewCode, recordRepair } from "/aet-review.js";
 const $ = (id) => document.getElementById(id);
 function sandbox(src, ms = 3000) {
@@ -51,8 +52,9 @@ onmessage=e=>{try{const r=(0,eval)(e.data);postMessage({ok:true,logs,result:r===
   });
 }
 const extract = (t) => (t.match(/```(?:js|javascript)?\n([\s\S]*?)```/) || [])[1];
-function aet(q) {
-  const code = extract(answerFresh(q).text);
+async function aet(q) {
+  const skills = await checkedSkills(q, await loadSkills());
+  const code = extract(answer(q, [], [], { skills }).text);
   if (code) { const reviewed = reviewCode(code.trim()); $("code").value = reviewed.code; if (reviewed.applied) $("out").textContent = "過去に合格した修正を適用しました。今回のテストで再確認してください。"; } else $("out").textContent = "AETはこの依頼のコードを書けませんでした(対応: 素数・階乗・フィボナッチ・FizzBuzz・逆順・合計・最大・回文 など)";
 }
 $("gen").onclick = () => aet($("ask").value);
@@ -95,7 +97,7 @@ $("auto").onclick = async () => {
     const before = $("code").value;
     const reviewed = reviewCode(before);
     if (reviewed.applied) $("code").value = reviewed.code;
-    else aet("このコードのバグを直して\n```js\n" + before + "\n```");
+    else await aet("このコードのバグを直して\n```js\n" + before + "\n```");
     if ($("code").value === before) { log.push("⚠️ AETにはこれ以上直せませんでした。人の確認が必要です"); break; }
     if (i === 5) log.push("⚠️ 5回直しても合格しませんでした。人の確認が必要です");
   }

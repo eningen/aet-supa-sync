@@ -1,5 +1,12 @@
 # AET evolution
-- [ ] ① Ground conversational answers in learned knowledge and recent topic context.
-- [ ] ② Reuse only test-validated repairs in chat and the development environment.
-- [ ] ③ Connect local preferences and consent-aware relationship stages to conversation.
-- [ ] Run regression tests and verify chat/development flows in the browser.
+- [x] Ground conversation in source-backed knowledge and consent-aware local memory.
+- [x] Store independently validated, bounded programming skills from training in Cloud.
+- [x] Apply skills to actual chat/development answers and self-check before returning code.
+- [x] Correct numeric grading and run held-out skill comparison tests.
+- [x] Verify chat/development flows and record remaining deployment limitations.
+
+## Limits
+- Three local skill implementations (prime lists, deduplication, averages) are validated and activated; autonomous invention of new algorithms is not implemented.
+- Existing unmanaged training callbacks are preserved. A separate authenticated skill-validation schedule is registered for every 10 minutes.
+- Updated callback code and the grading correction require publication before the published app/scheduler uses them. Publication was not requested.
+- Average one-second response optimization is a separate future request, not part of this change.

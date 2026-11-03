@@ -1,5 +1,6 @@
 // Chat AET 能力監査: 回答生成と採点を分離し、事前に決めた基準だけで客観的に採点する
 export const TEST_VERSION = "audit-v1";
+import { checkCode } from './aet-code-check';
 
 export type ItemStatus = "correct" | "partial" | "wrong" | "unanswered" | "exec_failed" | "unverified" | "grading_failed";
 export type ExecResult = { ran: boolean; passed: number; total: number; error?: string; failures?: string[] };
@@ -42,7 +43,7 @@ export function precheck(prompt: string, answer: string): Grade | null {
 // ---- 採点器 ----
 /** 最終的な答えとして示された数値(「答え」「x =」の後、なければ最後の数値) */
 export function finalNumber(answer: string): number | null {
-  const s = NZ(answer).replace(/,/g, "");
+  const s = NZ(answer).split(/###\s*📈\s*訓練実績/)[0]?.replace(/\[\[bar:[^\n]+\]\]/g, '').replace(/[^\n]*訓練実績[^\n]*/g, '').replace(/,/g, "") ?? '';
   const marked = [...s.matchAll(/(?:答え|解|x\s*=|次の数は)[^\d-]{0,6}(-?\d+(?:\.\d+)?)/g)];
   const m = marked.at(-1)?.[1] ?? s.match(/-?\d+(?:\.\d+)?/g)?.at(-1);
   return m === undefined ? null : Number(m);
@@ -69,30 +70,14 @@ const keywords = (groups: RegExp[], need: number) => (a: string): Grade => {
 
 export function extractCode(answer: string): string | null {
   const m = NZ(answer).match(/```(?:js|javascript|ts)?\s*\n([\s\S]*?)```/);
-  return m ? m[1]!.trim() : null;
+  return m?.[1]?.trim() ?? null;
 }
 type Case = { args: unknown[]; out: unknown };
 /** 実際にコードを実行してテストする。実行環境が無い場合は「未検証」と記録する(実行済みと偽らない) */
 export function runCode(code: string, fn: string, cases: Case[]): ExecResult {
-  let f: unknown;
-  try {
-    f = new Function(`"use strict";\n${code}\nreturn typeof ${fn} === "function" ? ${fn} : undefined;`)();
-  } catch (e) {
-    const msg = String((e as Error)?.message ?? e);
-    if (e instanceof EvalError || /code generation|disallowed|not allowed/i.test(msg)) return { ran: false, passed: 0, total: cases.length, error: `実行環境なし: ${msg}` };
-    return { ran: true, passed: 0, total: cases.length, error: `構文エラー: ${msg}` };
-  }
-  if (typeof f !== "function") return { ran: true, passed: 0, total: cases.length, error: `関数 ${fn} が定義されていません` };
-  let passed = 0; const failures: string[] = [];
-  for (const c of cases) {
-    try {
-      const got = (f as (...a: unknown[]) => unknown)(...c.args);
-      if (JSON.stringify(got) === JSON.stringify(c.out)) passed++;
-      else failures.push(`${fn}(${c.args.map((x) => JSON.stringify(x)).join(",")}) → ${JSON.stringify(got)} (期待 ${JSON.stringify(c.out)})`);
-    } catch (e) { failures.push(`${fn}(${c.args.map((x) => JSON.stringify(x)).join(",")}) で例外: ${(e as Error)?.message}`); }
-  }
-  return { ran: true, passed, total: cases.length, failures };
+  return checkCode(code, fn, cases);
 }
+
 export const codeGrader = (fn: string, cases: Case[]) => (a: string): Grade => {
   const code = extractCode(stripSelfEvaluation(a));
   if (!code) return { score: 0, status: "wrong", reason: "コードがありません" };

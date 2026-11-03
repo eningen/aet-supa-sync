@@ -12,3 +12,5 @@
 - Keep AET inference deterministic and independent of external AI APIs; learned news remains source-grounded rather than invented article detail.
 - Keep dialogue preferences and exact test-validated repair pairs in dedicated browser-safe public modules; fresh audits must bypass both so capability scores cannot come from memorized answers.
 - Apply stored repairs only to identical code and retest them in the development sandbox; a passing test set is not permission to publish or evidence of arbitrary game-generation ability.
+- Store only versioned allowlisted skill IDs and independent evidence in Cloud; implementations stay local so learned data never executes arbitrary code. Fresh audits bypass skills; skill transfer tests use held-out inputs separately.
+- Grade code with a bounded AST interpreter rather than host eval because deployed Workers prohibit dynamic code generation. Scheduled skill validation uses a separate managed callback; preserve legacy unmanaged training schedules.
