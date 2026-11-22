@@ -3,7 +3,7 @@ import { solve, restate } from './aet-solver.js';
 import { classify, experienceNote } from './aet-experience.js';
 import { rememberDialogue, dialogueState, dialogueReply, conversationalLead, clearDialogue } from './aet-dialogue.js';
 import { reviewCode, clearRepairs } from './aet-review.js';
-import { skillAnswer } from './aet-skills.js';
+import { skillAnswer, requestedSkill } from './aet-skills.js';
 const MEM_KEY = 'aet_core_memory_v1';
 const N = (s) => String(s || '').normalize('NFKC').toLowerCase().trim();
 
@@ -69,7 +69,8 @@ function kbSearch(t) {
 
 export function answer(message, history = [], knowledge = [], opts = {}) {
   if (!opts.fresh) rememberDialogue(message);
-  const r = format(rawAnswer(message, history, knowledge, opts), message);
+  const solved = solve(String(message || ''));
+  const r = format(rawAnswer(message, history, knowledge, opts, solved), message);
   if (!opts.fresh && /```/.test(r.text)) {
     r.text = r.text.replace(/```(?:js|javascript)\n([\s\S]*?)```/g, (block, code) => {
       const reviewed = reviewCode(code);
@@ -77,7 +78,7 @@ export function answer(message, history = [], knowledge = [], opts = {}) {
     });
   }
   // 自動訓練の経験(種類ごとの正解率)を、実際に解いた回答にだけ添える
-  if (!opts.fresh && opts.experience && solve(String(message || ''))) {
+  if (!opts.fresh && opts.experience && solved) {
     const note = experienceNote(classify(message), opts.experience);
     if (note) return { ...r, text: r.text + note };
   }
@@ -91,7 +92,7 @@ export function answerFresh(message) {
   return answer(message, [], [], { fresh: true });
 }
 
-function rawAnswer(message, history = [], knowledge = [], opts = {}) {
+function rawAnswer(message, history = [], knowledge = [], opts = {}, solved = null) {
   const raw = String(message || '').trim();
   const t = N(raw);
   const mem = opts.fresh ? { facts: {}, notes: [] } : loadMem();
@@ -105,7 +106,9 @@ function rawAnswer(message, history = [], knowledge = [], opts = {}) {
     if (code) { const reviewed = reviewCode(code); if (reviewed.applied) return `## 🐞 過去の修正経験\n以前テストに合格した修正を使いました。今回の条件でも再テストが必要です。\n\`\`\`js\n${reviewed.code.trim()}\n\`\`\``; }
   }
   if (!opts.fresh) { const learnedSkill = skillAnswer(raw, opts.skills); if (learnedSkill) return learnedSkill; }
-  const solved = solve(raw); if (solved) return solved;
+  if (!opts.fresh && opts.skillsLoading && requestedSkill(raw))
+    return '検証済みの解法をまだ取得できていません。通信を確認して、少ししてからもう一度聞いてください。確認していない解法を学習済みとして使うことはしません。';
+  if (solved) return solved;
   if (!opts.fresh) { const reply = dialogueReply(raw, history, dialogueState()); if (reply) return reply; }
 
   for (const [re, a] of GREET) if (re.test(t)) return mem.facts.name && /こんにちは|おはよう|こんばんは/.test(a) ? a.replace('！', `、${mem.facts.name}さん！`) : a;
@@ -129,6 +132,8 @@ function rawAnswer(message, history = [], knowledge = [], opts = {}) {
   if ((m = raw.match(/(.+?)と(.+?)(?:どっち|どちら)/))) return `迷いますね。私なら「${Math.random() < 0.5 ? m[1] : m[2]}」を選びます。`;
 
   const learned = opts.fresh ? null : learnedSearch(t); if (learned) return learned;
+  if (opts.knowledgeLoading && !knowledge.length && Object.values(CAT_WORDS).some(re => re.test(t)))
+    return '学習した情報をまだ取得できていません。通信を確認して、少ししてからもう一度聞いてください。まだ確認できていない情報は推測でお答えしません。';
   const live = knowledgeAnswer(t, knowledge, history); if (live) return live;
   const k = kbSearch(t); if (k) return k;
   const note = mem.notes.find((n) => t.length > 1 && N(n).split(/[\s、。はがをの]/).some((w) => w.length > 1 && t.includes(w)));
@@ -163,6 +168,16 @@ function learnedSearch(t) {
   return best.a + '\n\n<<src:過去の訓練(ユーザー評価済み)>>';
 }
 
+const knowledgeTerms = new WeakMap();
+function indexedTerms(row) {
+  const text = row.title + ' ' + row.summary;
+  const cached = knowledgeTerms.get(row);
+  if (cached?.text === text) return cached.terms;
+  const terms = new Set(bigrams(text));
+  knowledgeTerms.set(row, { text, terms });
+  return terms;
+}
+
 function knowledgeAnswer(t, rows, history = []) {
   if (!rows?.length) return null;
   const f = loadFeedback();
@@ -175,8 +190,8 @@ function knowledgeAnswer(t, rows, history = []) {
   const broad = !specific;
   const q = bigrams(broad ? meaningful : specific);
   const scored = rows.map((r) => {
-    const terms = bigrams(r.title + ' ' + r.summary);
-    const overlap = q.filter(x => terms.includes(x)).length / Math.max(1, q.length);
+    const terms = indexedTerms(r);
+    const overlap = q.filter(x => terms.has(x)).length / Math.max(1, q.length);
     let s = overlap;
     if (broad && cat && r.category === cat) s += 0.6;
     if (!broad && overlap < 0.3) s = 0;

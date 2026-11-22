@@ -15,9 +15,13 @@ export function skillCases(id, heldOut = false) {
   if (id === 'array-average') return heldOut ? [{ args: [[-5,2,9]], out: 2 }, { args: [[2.5,3.5]], out: 3 }] : [{ args: [[2,4]], out: 3 }, { args: [[]], out: null }];
   return [];
 }
-export function selectSkill(message, rows = []) {
+export function requestedSkill(message) {
   if (!/(関数|コード|書いて|作って|実装)/.test(message)) return null;
-  const id = SKILL_IDS.find(id => definitions[id].match.test(message) && rows.some(row => row.id === id && row.version === SKILL_VERSION && row.validated === true));
+  return SKILL_IDS.find(id => definitions[id].match.test(message)) || null;
+}
+export function selectSkill(message, rows = []) {
+  const id = requestedSkill(message);
+  if (!rows.some(row => row.id === id && row.version === SKILL_VERSION && row.validated === true)) return null;
   if (!id) return null;
   const name = message.match(/関数名(?:は|を)?\s*([A-Za-z_$][\w$]*)/)?.[1] || definitions[id].name;
   return { id, name, code: skillCode(id, name), cases: [...skillCases(id), ...skillCases(id, true)] };
