@@ -67,7 +67,18 @@ function kbSearch(t) {
   return best;
 }
 
+const GREET_PREFIX = /^\s*(こんにちは|こんちは|こんばんは|おはよう(ございます)?|hello|hi|やあ|どうも|はじめまして)[\s、,。!！~〜ー]*/i;
+const SMALLTALK = [
+  [/(元気|調子)(は|どう|ある)?|お元気/, '元気ですよ、ありがとうございます！あなたはどうですか？'],
+  [/何してる|なにしてる/, '10分ごとに勉強しながら、あなたとの会話を待っていました。何か話したいことはありますか？'],
+  [/好きな(食べ物|たべもの)/, '食べることはできませんが、話を聞くならカレーの話が好きです。あなたの好きな食べ物は？'],
+  [/暇|ひま/, 'それなら一緒に何か話しましょう。クイズ、計算、ニュース、どれがいいですか？'],
+  [/疲れた|つかれた/, 'お疲れさまです。少し休憩してくださいね。'],
+];
 export function answer(message, history = [], knowledge = [], opts = {}) {
+  const stripped = String(message || '').replace(GREET_PREFIX, '').trim();
+  if (stripped && stripped !== String(message || '').trim()) message = stripped;
+  if (!opts.fresh && message) for (const [re, a] of SMALLTALK) if (re.test(message) && message.length < 20) return { text: a, ids: [] };
   if (!opts.fresh) rememberDialogue(message);
   const solved = solve(String(message || ''));
   const r = format(rawAnswer(message, history, knowledge, opts, solved), message);
